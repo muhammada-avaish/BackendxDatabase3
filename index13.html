@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Backend Tutorial – Part 3: Auth, JWT & Uploads</title>
+  <style>
+    body {
+      font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 2rem;
+      background: #f9f9f9;
+      color: #333;
+      line-height: 1.7;
+    }
+    h1, h2, h3 {
+      color: #007acc;
+    }
+    h1 {
+      border-bottom: 3px solid #007acc;
+      padding-bottom: 0.4rem;
+      margin-bottom: 1.5rem;
+    }
+    pre {
+      background: #2d2d2d;
+      color: #000000;
+      padding: 1rem;
+      overflow-x: auto;
+      border-radius: 5px;
+      font-family: Consolas, Monaco, monospace;
+    }
+    code {
+      background: #f0f0f0;
+      color: #222;
+      padding: 2px 4px;
+      border-radius: 3px;
+      font-family: Consolas, Monaco, monospace;
+      font-size: 0.9rem;
+    }
+    ul {
+      margin-left: 1.2rem;
+    }
+    .note {
+      background: #e7f3fe;
+      padding: 1rem;
+      border-left: 5px solid #2196f3;
+      margin: 1.5rem 0;
+    }
+  </style>
+</head>
+<body>
+
+<h1>Backend Tutorial – Part 3: Authentication, JWT & Uploads</h1>
+
+<h2>1. Password Hashing with bcrypt</h2>
+<p>Never store plain text passwords. Use <code>bcrypt</code> to hash passwords:</p>
+<pre><code>npm install bcrypt
+</code></pre>
+
+<pre><code>const bcrypt = require('bcrypt');
+
+const password = "userpassword";
+const saltRounds = 10;
+
+bcrypt.hash(password, saltRounds, (err, hash) => {
+  if (err) throw err;
+  console.log("Hashed password:", hash);
+});
+</code></pre>
+
+<h2>2. User Registration Example</h2>
+<pre><code>app.post('/register', async (req, res) => {
+  const { username, password } = req.body;
+  const hashedPassword = await bcrypt.hash(password, 10);
+  const user = new User({ username, password: hashedPassword });
+  await user.save();
+  res.status(201).send("User registered");
+});
+</code></pre>
+
+<h2>3. JSON Web Tokens (JWT)</h2>
+<p>Use JWT for secure stateless authentication.</p>
+<pre><code>npm install jsonwebtoken
+</code></pre>
+
+<pre><code>const jwt = require('jsonwebtoken');
+const secretKey = "your-secret-key";
+
+function generateToken(user) {
+  return jwt.sign({ id: user._id, username: user.username }, secretKey, { expiresIn: '1h' });
+}
+</code></pre>
+
+<h2>4. Login & Token Issuing</h2>
+<pre><code>app.post('/login', async (req, res) => {
+  const { username, password } = req.body;
+  const user = await User.findOne({ username });
+  if (!user) return res.status(401).send("Invalid credentials");
+
+  const isMatch = await bcrypt.compare(password, user.password);
+  if (!isMatch) return res.status(401).send("Invalid credentials");
+
+  const token = generateToken(user);
+  res.send({ token });
+});
+</code></pre>
+
+<h2>5. Protecting Routes</h2>
+<pre><code>function authenticateToken(req, res, next) {
+  const authHeader = req.headers['authorization'];
+  const token = authHeader && authHeader.split(' ')[1];
+  if (!token) return res.status(401).send("Access denied");
+
+  jwt.verify(token, secretKey, (err, user) => {
+    if (err) return res.status(403).send("Invalid token");
+    req.user = user;
+    next();
+  });
+}
+
+app.get('/profile', authenticateToken, (req, res) => {
+  res.send("User profile data for " + req.user.username);
+});
+</code></pre>
+
+<h2>6. File Uploads with multer</h2>
+<pre><code>npm install multer
+</code></pre>
+
+<pre><code>const multer = require('multer');
+const upload = multer({ dest: 'uploads/' });
+
+app.post('/upload', upload.single('file'), (req, res) => {
+  res.send('File uploaded: ' + req.file.originalname);
+});
+</code></pre>
+
+<h2>7. Production Tips</h2>
+<ul>
+  <li>Use environment variables for secrets</li>
+  <li>Validate and sanitize user input</li>
+  <li>Enable HTTPS and CORS properly</li>
+  <li>Log errors and monitor your server</li>
+  <li>Use PM2 or similar to keep server alive</li>
+</ul>
+
+<div class="note">
+  <strong>Summary:</strong> With these concepts, you can build secure and scalable backend applications with Node.js and Express.
+</div>
+
+<hr />
+<p style="text-align:center; font-style:italic;">End of Backend Tutorial – Part 3</p>
+
+</body>
+</html>
